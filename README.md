@@ -71,7 +71,12 @@ The default `--backend auto` probes OctoPrint first. A reachable OctoPrint serve
 
 Direct serial uses Go's cross-platform serial library, one numbered/checksummed command at a time, and waits for the firmware's `ok`. It reports acknowledged lines/percentage, handles same-line resend requests conservatively, waits for `M400` motion completion, and turns heaters/fan off. The **host must stay connected and awake for the whole print**. Close other serial hosts; keep the printer's USB connection dedicated to this controller.
 
-**Firmware readiness limitation:** `M115` identity and `M27` SD status alone cannot prove USB-job idle. This implementation additionally requires an explicit `M408 S0` JSON status of `I` (idle) from firmware that supports that RepRap status contract and accurately reports its active jobs. Busy/paused/error/missing/unknown status fails closed before heating/motion. Stock Ender firmware may not implement that status interface; in that case direct serial cannot pass readiness and **use OctoPrint**. Stock-firmware compatibility is pending a ruby hardware check; the CLI does not assume an `ok` means idle. [Marlin's host protocol](https://marlinfw.org/docs/features/host_interface.html) documents acknowledgments; [RepRap's status contract](https://www.reprap.org/wiki/RepRap_Firmware_Status_responses) defines the separate readiness response.
+**Firmware readiness:** `M115` identity and `M27` SD status alone cannot prove a USB job is idle, so readiness never rests on them alone. Two explicit proofs are accepted, and readiness fails closed before any heating or motion when neither is available:
+
+1. **RepRap status contract** — an `M408 S0` JSON status of `I`. Busy/paused/error status fails outright and never falls back.
+2. **Stock Marlin fallback** — firmware without `M408` (the Ender-3 V3 SE answers `echo:Unknown command`) must report `Not SD printing` *and* an `M105` temperature report in which every heater target is zero. An unparsable or missing `M105` report is not proof of idle and is rejected.
+
+Verified on ruby against Marlin V1.0.9_F401 (Ender-3 V3 SE, COM6). The CLI never assumes an `ok` means idle. [Marlin's host protocol](https://marlinfw.org/docs/features/host_interface.html) documents acknowledgments; [RepRap's status contract](https://www.reprap.org/wiki/RepRap_Firmware_Status_responses) defines the separate readiness response.
 
 ### Cancellation and outcomes
 

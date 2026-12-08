@@ -17,18 +17,39 @@ type fakeSerial struct {
 	pending  strings.Builder
 	commands []string
 	status   string
+	marlin   bool   // firmware without M408 support
+	m105     string // M105 acknowledgment line (Marlin puts temperatures on "ok")
+	sd       string // M27 response override
+	silent   bool   // firmware that answers nothing at all
 }
 
 func (f *fakeSerial) Write(b []byte) (int, error) {
 	s := strings.TrimSpace(string(b))
 	f.commands = append(f.commands, s)
+	if f.silent {
+		return len(b), nil
+	}
 	switch s {
 	case "M115":
 		f.pending.WriteString("FIRMWARE_NAME:Marlin\nok\n")
 	case "M408 S0":
-		fmt.Fprintf(&f.pending, "{\"status\":%q}\nok\n", f.status)
+		if f.marlin {
+			f.pending.WriteString("echo:Unknown command: \"M408 S0\"\nok\n")
+		} else {
+			fmt.Fprintf(&f.pending, "{\"status\":%q}\nok\n", f.status)
+		}
 	case "M27":
-		f.pending.WriteString("Not SD printing\nok\n")
+		if f.sd != "" {
+			fmt.Fprintf(&f.pending, "%s\nok\n", f.sd)
+		} else {
+			f.pending.WriteString("Not SD printing\nok\n")
+		}
+	case "M105":
+		if f.m105 != "" {
+			fmt.Fprintf(&f.pending, "%s\n", f.m105)
+		} else {
+			f.pending.WriteString("ok\n")
+		}
 	default:
 		f.pending.WriteString("ok\n")
 	}
@@ -162,7 +183,7 @@ func TestSliceInvocation(t *testing.T) {
 	defer func() { executeCura = old }()
 	executeCura = func(ctx context.Context, binary string, args, env []string) error {
 		joined := strings.Join(args, "|")
-		for _, want := range []string{"slice|-j|cura/definitions/machine.def.json", "-e0|-j|cura/extruders/extruder.def.json", "layer_height=0.12", "-l|model.stl"} {
+		for _, want := range []string{"slice|-j|" + filepath.Join("cura", "definitions", "machine.def.json"), "-e0|-j|" + filepath.Join("cura", "extruders", "extruder.def.json"), "layer_height=0.12", "-l|model.stl"} {
 			if !strings.Contains(joined, want) {
 				t.Error(joined)
 			}
@@ -250,5 +271,50 @@ func TestPrintBusyOutcomeAndNoSlicing(t *testing.T) {
 	}
 	if _, err := os.Stat("projects/test/.print-lock"); !os.IsNotExist(err) {
 		t.Fatal("lock not released")
+	}
+}
+
+func TestSerialMarlinReadiness(t *testing.T) {
+	ctx := context.Background()
+	ready := func(f *fakeSerial) error {
+		return (&serialPrinter{port: f, cfg: defaults().Print}).Ready(ctx)
+	}
+	// Stock Marlin, idle: no M408, SD idle, every heater target zero.
+	idle := &fakeSerial{marlin: true, m105: "ok T:24.69 /0.00 B:24.04 /0.00 @:0 B@:0"}
+	if err := ready(idle); err != nil {
+		t.Fatalf("rejected idle Marlin printer: %v", err)
+	}
+	for _, want := range []string{"M115", "M408 S0", "M27", "M105"} {
+		if !strings.Contains(strings.Join(idle.commands, "|"), want) {
+			t.Fatalf("missing %q in %v", want, idle.commands)
+		}
+	}
+	// Mid-print: hotend target active.
+	if err := ready(&fakeSerial{marlin: true, m105: "ok T:205.0 /205.0 B:60.0 /60.0"}); err == nil {
+		t.Fatal("accepted a Marlin printer that is printing")
+	}
+	// Bed preheating alone is still not idle.
+	if err := ready(&fakeSerial{marlin: true, m105: "ok T:24.0 /0.00 B:41.2 /60.0"}); err == nil {
+		t.Fatal("accepted a Marlin printer with the bed heating")
+	}
+	// No parsable temperature report: no proof of idle, so fail closed.
+	if err := ready(&fakeSerial{marlin: true}); err == nil {
+		t.Fatal("accepted a Marlin printer that reported no temperatures")
+	}
+	// SD job running: rejected regardless of heaters.
+	if err := ready(&fakeSerial{marlin: true, m105: "ok T:24 /0 B:24 /0", sd: "SD printing byte 1234/5678"}); err == nil {
+		t.Fatal("accepted a printer busy with an SD job")
+	}
+	// Firmware that answers nothing at all.
+	if err := ready(&fakeSerial{silent: true}); err == nil {
+		t.Fatal("accepted an unresponsive printer")
+	}
+	// An explicit non-idle M408 status must fail outright, never fall back to Marlin.
+	busy := &fakeSerial{status: "P", m105: "ok T:24 /0 B:24 /0"}
+	if err := ready(busy); err == nil {
+		t.Fatal("accepted a busy M408 printer")
+	}
+	if strings.Contains(strings.Join(busy.commands, "|"), "M105") {
+		t.Fatal("fell back to the Marlin path after an explicit busy status")
 	}
 }
