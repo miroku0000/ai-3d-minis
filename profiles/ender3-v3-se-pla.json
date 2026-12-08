@@ -1,0 +1,23 @@
+{
+  "name": "Ender-3 V3 SE / PLA / 0.4 mm nozzle / 0.12 mm layers",
+  "machine_definition": "creality_ender3v3se",
+  "extruder_definition": "creality_base_extruder_0",
+  "settings": {
+    "machine_width": "220", "machine_depth": "220", "machine_height": "250",
+    "machine_center_is_zero": "false", "machine_gcode_flavor": "RepRap (Marlin/Sprinter)",
+    "center_object": "true", "mesh_position_x": "110", "mesh_position_y": "110",
+    "layer_height": "0.12", "layer_height_0": "0.2",
+    "wall_line_count": "3", "top_layers": "6", "bottom_layers": "6",
+    "infill_sparse_density": "15", "speed_print": "40",
+    "support_enable": "true", "support_type": "everywhere", "adhesion_type": "brim",
+    "material_print_temperature": "205", "material_print_temperature_layer_0": "205",
+    "material_bed_temperature": "60", "material_bed_temperature_layer_0": "60",
+    "machine_start_gcode": "G90\nM82\nM140 S{material_bed_temperature}\nM104 S{material_print_temperature}\nG28\nM420 S1\nM190 S{material_bed_temperature}\nM109 S{material_print_temperature}\nG92 E0",
+    "machine_end_gcode": "M400\nM104 S0\nM140 S0\nM107\nG91\nG1 Z2 F600\nG90\nM84"
+  },
+  "extruder_settings": {
+    "machine_nozzle_size": "0.4", "material_diameter": "1.75",
+    "material_print_temperature": "205", "material_print_temperature_layer_0": "205",
+    "retraction_enable": "true", "retraction_amount": "0.8", "retraction_speed": "35"
+  }
+}

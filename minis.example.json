@@ -1,0 +1,29 @@
+{
+  "endpoint": "http://ruby:8080",
+  "api_prefix": "/gradio_api",
+  "api_name": "shape_generation",
+  "blender": "blender",
+  "script": "scripts/optimize.py",
+  "voxel_size_mm": 0.12,
+  "height_mm": 32,
+  "base_diameter_mm": 25,
+  "no_base": false,
+  "timeout": "24h",
+  "generator_parameters": {
+    "steps": 30, "guidance_scale": 5, "seed": 1234,
+    "octree_resolution": 256, "check_box_rembg": true,
+    "num_chunks": 8000, "randomize_seed": false
+  },
+  "printing": {
+    "backend": "auto",
+    "cura_engine": "CuraEngine",
+    "cura_definitions": "C:/Program Files/UltiMaker Cura/share/cura/resources",
+    "profile": "profiles/ender3-v3-se-pla.json",
+    "octoprint_endpoint": "http://ruby:5000",
+    "octoprint_key_env": "OCTOPRINT_API_KEY",
+    "serial_port": "COM6",
+    "serial_baud": 115200,
+    "poll_interval": "2s",
+    "ack_timeout": "10m"
+  }
+}

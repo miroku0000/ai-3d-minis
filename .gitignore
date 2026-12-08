@@ -1,0 +1,25 @@
+# OS junk
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Built CLI
+/minis
+/minis.exe
+
+# Slicer temporary files and generated toolpaths
+*.gcode
+*.gcode.3mf
+*.bgcode
+*.tmp
+*.temp
+*.bak
+*.autosave
+*~
+
+# Machine-local settings and active print control
+/minis.json
+projects/*/.print-lock/
+__pycache__/
