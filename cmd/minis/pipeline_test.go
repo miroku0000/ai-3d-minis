@@ -256,3 +256,59 @@ func TestCommitOnlyRunOutputs(t *testing.T) {
 		t.Fatal("accepted unrelated staging")
 	}
 }
+
+// Thickening defaults must reach Blender, and a target below the threshold is a
+// configuration error rather than a mesh that is remediated to a still-thin wall.
+func TestThickenOptionsAndFlags(t *testing.T) {
+	isolated(t)
+	c, _, _, err := options("optimize", []string{"tabaxi"})
+	if err != nil || c.ThickenTarget != 0.9 || c.ThickenThreshold != 0.8 || c.ThickenPasses != 4 || c.NoThicken {
+		t.Fatalf("%+v %v", c, err)
+	}
+	for _, args := range [][]string{
+		{"tabaxi", "--thicken-target", "0.5"},
+		{"tabaxi", "--thicken-passes", "-1"},
+		{"tabaxi", "--thicken-threshold", "0"},
+	} {
+		if _, _, _, err = options("optimize", args); err == nil {
+			t.Fatalf("accepted %v", args)
+		}
+	}
+	writeTest(t, "scripts/optimize.py", "fixture")
+	writeTest(t, "mesh.stl", "solid")
+	var captured []string
+	executeBlender = func(ctx context.Context, binary string, args []string) error {
+		captured = args
+		return fmt.Errorf("stop after argument capture")
+	}
+	c = defaults()
+	c.Blender = os.Args[0]
+	c.NoThicken = true
+	if _, _, _, err = optimizeMesh(context.Background(), c, "mesh.stl"); err == nil {
+		t.Fatal("expected the stub failure")
+	}
+	joined := strings.Join(captured, " ")
+	for _, want := range []string{"--thicken-target 0.9", "--thicken-threshold 0.8", "--thicken-passes 4", "--no-thicken"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("missing %q in %s", want, joined)
+		}
+	}
+}
+
+// Remediations must be echoed; silently altered geometry is the failure mode.
+func TestRemediationSummary(t *testing.T) {
+	var report OptimizeReport
+	if lines := report.Summary(); len(lines) != 0 {
+		t.Fatalf("%v", lines)
+	}
+	if err := json.Unmarshal([]byte(`{"remediations":[{"action":"thicken thin walls","pass":1,
+		"thin_vertex_count":812,"measured_minimum_thickness_mm":0.2,"target_mm":0.9,
+		"maximum_displacement_mm":0.35}]}`), &report); err != nil {
+		t.Fatal(err)
+	}
+	lines := report.Summary()
+	if len(lines) != 1 || !strings.Contains(lines[0], "812 vertices") ||
+		!strings.Contains(lines[0], "thinnest 0.20 mm") || !strings.Contains(lines[0], "0.90 mm target") {
+		t.Fatalf("%q", lines)
+	}
+}

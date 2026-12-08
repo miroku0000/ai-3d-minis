@@ -112,6 +112,9 @@ func pipeline(ctx context.Context, stage, project string, c Config, commit bool)
 				}
 			}
 			fmt.Printf("Watertight: %t; triangles: %d -> %d; thin samples under 0.8 mm: %d\n", report.Watertight, report.Before, report.After, report.Thin.Count)
+			for _, line := range report.Summary() {
+				fmt.Println(line)
+			}
 		}
 		return nil
 	}()
@@ -199,6 +202,9 @@ func stageCommand(stage string, args []string) error {
 			return err
 		}
 		fmt.Printf("Optimized: %s\nReport: %s\nWatertight: %t; triangles %d -> %d; thin samples: %d\n", stl, reportPath, report.Watertight, report.Before, report.After, report.Thin.Count)
+		for _, line := range report.Summary() {
+			fmt.Println(line)
+		}
 		return nil
 	}
 	return pipeline(ctx, stage, arg, c, commit)

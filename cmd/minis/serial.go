@@ -101,6 +101,7 @@ func (s *serialPrinter) commandAck(ctx context.Context, command string) ([]strin
 		}
 	}
 }
+
 // probe issues a command the firmware may not implement. Unlike command(), an
 // "unknown command" echo is reported instead of failing, and the acknowledgment is
 // always consumed so the stream stays in sync for the next command.

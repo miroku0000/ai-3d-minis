@@ -8,6 +8,10 @@
   "height_mm": 32,
   "base_diameter_mm": 25,
   "no_base": false,
+  "thicken_target_mm": 0.9,
+  "thicken_threshold_mm": 0.8,
+  "thicken_passes": 2,
+  "no_thicken": false,
   "timeout": "24h",
   "generator_parameters": {
     "steps": 30, "guidance_scale": 5, "seed": 1234,
