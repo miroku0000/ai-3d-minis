@@ -358,6 +358,22 @@ def main(a, report):
         report['remediations'].append(record)
         report['stages'].append('delete boolean slivers left by the base union')
     report['final_topology'] = topology(obj, repair=True)
+    # Blender's exact boolean can leave non-manifold edges where the character
+    # grazes the base at a shallow angle; weld/fill does not always close them.
+    # Remeshing heals it, exactly as it does after thickening displacement, so
+    # do that rather than failing a mesh whose only defect is the union seam.
+    if not report['final_topology']['watertight']:
+        report['remediations'].append({
+            'action': 'heal non-manifold base union by remeshing',
+            'non_manifold_edges': report['final_topology']['non_manifold_edges'],
+            'non_manifold_vertices': report['final_topology']['non_manifold_vertices'],
+            'stage': 'after base union'})
+        remesh_and_repair(obj, a.voxel_size, report, 'the base union')
+        dropped = keep_largest_shell(obj)
+        if dropped is not None:
+            dropped['stage'] = 'after healing the base union'
+            report['remediations'].append(dropped)
+        report['final_topology'] = topology(obj, repair=True)
     if not a.no_base:
         lo, hi = bounds(obj)
         # The surviving body must still contain both parts: full character height
